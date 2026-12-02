@@ -23,7 +23,7 @@ export function buildHud(handlers) {
 
   // Top bar: title, money, day + weather.
   const top = el('div', 'topbar');
-  top.appendChild(el('div', 'title', 'TERAS SENJA'));
+  top.appendChild(el('div', 'title', 'TWILIGHT TERRACES'));
   refs.money = el('div', 'money', 'Coins: 40');
   top.appendChild(refs.money);
   refs.dayLine = el('div', 'day-line', '');

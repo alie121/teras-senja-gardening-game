@@ -51,7 +51,7 @@ export function freshState() {
     seeds: { lettuce: 6, carrot: 4, strawberry: 2, tomato: 0, chilli: 0, pumpkin: 0 },
     harvest: { lettuce: 0, carrot: 0, strawberry: 0, tomato: 0, chilli: 0, pumpkin: 0 },
     tiles,
-    lastMessage: 'Welcome to Teras Senja. Plant a seed, water it, sleep.',
+    lastMessage: 'Welcome to Twilight Terraces. Plant a seed, water it, sleep.',
     weatherToday: 'sunny',
     finished: false,
   };

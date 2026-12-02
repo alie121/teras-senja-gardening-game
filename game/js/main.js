@@ -148,7 +148,7 @@ function showSeasonComplete() {
     `You earned ${state.earned} coins and harvested ${state.harvestedTotal} crops in 31 days.`,
     `Coins in hand: ${state.money}.`,
     'The frost has come. Start a new season from the title screen — or keep tending the hardy beds.',
-    'Thank you for tending Teras Senja.',
+    'Thank you for tending Twilight Terraces.',
   ]);
 }
 

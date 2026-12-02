@@ -138,7 +138,7 @@ function stageHarvest(state, particles) {
   // Harvest one ripe tomato bed for real, so the counts are genuine.
   harvestTile(state, 2, 1);
   const p = tileToScreen(2, 1);
-  spawnHarvestPop(particles, p.x, p.y, '#ff3b30', '+2 Tomat');
+  spawnHarvestPop(particles, p.x, p.y, '#ff3b30', '+2 Tomato');
   for (const part of particles) {
     part.age = 0.3;
     part.y -= 8;
@@ -148,7 +148,7 @@ function stageHarvest(state, particles) {
   state.seeds = { lettuce: 3, carrot: 2, strawberry: 0, tomato: 1, chilli: 1, pumpkin: 2 };
   state.harvest = { lettuce: 4, carrot: 2, strawberry: 0, tomato: 5, chilli: 0, pumpkin: 0 };
   state.selectedTool = 'harvest';
-  state.lastMessage = 'Harvested 2 × Tomat Lampion!';
+  state.lastMessage = 'Harvested 2 × Lantern Tomato!';
   return { hover: { col: 2, row: 1 }, dusk: false };
 }
 

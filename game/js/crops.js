@@ -1,4 +1,4 @@
-// crops.js — every crop Teras Senja grows: its price, schedule, seasons and look.
+// crops.js — every crop Twilight Terraces grows: its price, schedule, seasons and look.
 // One definition per crop; the simulation (growth.js) and the art (render-plants.js)
 // both read from here, so a balance change in one place reaches both.
 
@@ -20,7 +20,7 @@ export function stageOf(growth) {
 export const CROPS = [
   {
     id: 'lettuce',
-    name: 'Bayam Kilat',
+    name: 'Flash Spinach',
     blurb: 'Fast salad leaf, ready in 2 days.',
     seedPrice: 3,
     sellPrice: 4,
@@ -37,7 +37,7 @@ export const CROPS = [
   },
   {
     id: 'carrot',
-    name: 'Wortel Senja',
+    name: 'Dusk Carrot',
     blurb: 'Steady root, happy in any season.',
     seedPrice: 3,
     sellPrice: 7,
@@ -54,7 +54,7 @@ export const CROPS = [
   },
   {
     id: 'strawberry',
-    name: 'Stroberi Embun',
+    name: 'Dew Strawberry',
     blurb: 'Spring only. Sweet, quick, gone by summer.',
     seedPrice: 5,
     sellPrice: 12,
@@ -71,7 +71,7 @@ export const CROPS = [
   },
   {
     id: 'tomato',
-    name: 'Tomat Lampion',
+    name: 'Lantern Tomato',
     blurb: 'Grows twice as fast in summer sun.',
     seedPrice: 6,
     sellPrice: 14,
@@ -88,7 +88,7 @@ export const CROPS = [
   },
   {
     id: 'chilli',
-    name: 'Cabai Api',
+    name: 'Fire Chilli',
     blurb: 'Summer only. Hot, slow, worth the most per bed.',
     seedPrice: 8,
     sellPrice: 20,
@@ -105,7 +105,7 @@ export const CROPS = [
   },
   {
     id: 'pumpkin',
-    name: 'Labu Raksasa',
+    name: 'Giant Pumpkin',
     blurb: 'Plant in summer, but it only ripens in autumn.',
     seedPrice: 12,
     sellPrice: 32,

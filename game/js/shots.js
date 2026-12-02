@@ -3,11 +3,19 @@
 // then sets exact growth values so the frame shows beds at visibly different
 // stages. No randomness beyond the day-seeded weather, so the same URL always
 // gives the same frame. Shot mode never touches localStorage.
+//
+// Every scene is a different story: its own time of day, weather, camera
+// (zoom + pivot), HUD and action — so no two frames look alike. The camera
+// zooms the garden (world space) while the sky stays full-frame; the
+// gardener stands in the aisle in front of a bed that is not ripe, and the
+// title lockup / season banner are drawn on the canvas, never as a DOM
+// scrim over the garden.
 
 import { freshState, plantSeed, waterTile, harvestTile, seasonOf, makeOrders } from './garden-state.js';
 import { advanceDay } from './growth.js';
-import { spawnHarvestPop, spawnCoinFly, spawnConfetti } from './particles.js';
+import { spawnDroplets, spawnHarvestPop, spawnCoinFly, spawnConfetti } from './particles.js';
 import { tileToScreen } from './iso-grid.js';
+import { gardenerCanPosition, canRosePosition } from './render-garden.js';
 
 /** Plant a crop on a tile and pin its growth to an exact stage value. */
 function stageBed(state, col, row, cropId, growth, watered) {
@@ -69,7 +77,10 @@ function gardenSummer(state) {
   stageBed(state, 4, 3, 'tomato', 1, true); // ripe
 }
 
-/** Title: golden hour, the start screen over a live garden (attract mode). */
+/**
+ * Title (cover): golden hour, the gardener watering, three ripe beds in
+ * view, the title as a lockup in the corner — no panel, no scrim, no HUD.
+ */
 function stageTitle(state, particles) {
   gardenSummer(state);
   state.money = 128;
@@ -79,14 +90,29 @@ function stageTitle(state, particles) {
   state.orders = makeOrders('summer', 2);
   state.seeds = { lettuce: 4, carrot: 3, strawberry: 0, tomato: 2, chilli: 2, pumpkin: 1 };
   state.harvest = { lettuce: 5, carrot: 2, strawberry: 3, tomato: 4, chilli: 0, pumpkin: 0 };
-  state.selectedTool = 'harvest';
+  state.selectedTool = 'water';
   state.weatherToday = 'sunny';
   state.timeOfDay = 0.72;
   state.lastMessage = 'Summer on the terraces. The tomatoes are ripe — harvest them!';
-  return { hover: null, startOverlay: true };
+  const camera = { zoom: 1.8, px: 640, py: 440 };
+  const gardener = { x: 500, y: 515, pose: 'water' };
+  // Droplets already falling from the can in the gardener's hand.
+  const can = gardenerCanPosition(gardener.x, gardener.y);
+  const rose = canRosePosition(can.x, can.y);
+  spawnDroplets(particles, rose.x, rose.y, 10);
+  for (const part of particles) {
+    if (part.kind !== 'drop') continue;
+    part.age = 0.25;
+    part.x += part.vx * 0.25;
+    part.y += part.vy * 0.25 + 8;
+  }
+  return { hover: null, camera, gardener, titleLockup: true };
 }
 
-/** Market: midday, prices with arrows, orders in progress, coins in flight. */
+/**
+ * Market: midday, the gardener harvesting a ripe carrot bed while coins
+ * fly to the counter; the season calendar and the village orders stay up.
+ */
 function stageMarket(state, particles) {
   gardenSummer(state);
   state.money = 96;
@@ -104,23 +130,28 @@ function stageMarket(state, particles) {
   state.weatherToday = 'sunny';
   state.timeOfDay = 0.35;
   state.lastMessage = 'Harvested 2 × Lantern Tomato!';
-  // A harvest pop on the ripe tomato bed, and coins already flying to the counter.
+  const camera = { zoom: 1.85, px: 580, py: 440 };
+  const gardener = { x: 590, y: 500, pose: 'harvest' };
+  // A harvest pop on the ripe carrot bed, and coins already flying to the counter.
   const p = tileToScreen(2, 1);
   spawnHarvestPop(particles, p.x, p.y, '#ff3b30', '+2 Lantern Tomato');
   for (const part of particles) {
     part.age = 0.3;
     part.y -= 8;
   }
-  spawnCoinFly(particles, p.x, p.y);
+  spawnCoinFly(particles, p.x, p.y, camera);
   const ages = [0.15, 0.3, 0.45];
   let i = 0;
   for (const part of particles) {
     if (part.kind === 'coin') part.age = ages[i++] ?? 0.3;
   }
-  return { hover: { col: 2, row: 1 } };
+  return { hover: { col: 2, row: 1 }, camera, gardener };
 }
 
-/** Rain: a rainy summer day, sprinkler owned, the harvest pane full. */
+/**
+ * Rain: a rainy morning, the sprinkler running, the beds wet and glistening;
+ * the gardener watches from the aisle. Only the top bar stays up.
+ */
 function stageRain(state, particles) {
   gardenSummer(state);
   state.day = 18;
@@ -133,14 +164,21 @@ function stageRain(state, particles) {
   state.orders = makeOrders('summer', 3);
   state.seeds = { lettuce: 2, carrot: 3, strawberry: 0, tomato: 0, chilli: 0, pumpkin: 1 };
   state.harvest = { lettuce: 6, carrot: 4, strawberry: 0, tomato: 2, chilli: 3, pumpkin: 1 };
-  state.selectedTool = 'water';
+  state.selectedTool = 'harvest';
   state.weatherToday = 'rain';
   state.timeOfDay = 0.3;
   state.lastMessage = 'Rain! The beds drank their fill.';
-  return { hover: { col: 2, row: 2 } };
+  const camera = { zoom: 1.85, px: 640, py: 460 };
+  const gardener = { x: 560, y: 520, pose: 'idle' };
+  // The sprinkler post at the junction of four beds, spraying the garden.
+  const sprinkler = { x: 605, y: 405 };
+  return { hover: { col: 2, row: 2 }, camera, gardener, sprinkler };
 }
 
-/** Season: the last night, a starry garden full of ripe crops, confetti falling. */
+/**
+ * Frost: the last night, snow falling, lanterns warm on the ripe beds,
+ * confetti in the air and a corner banner — no modal over the garden.
+ */
 function stageSeason(state, particles) {
   state.day = 1;
   stageBed(state, 0, 0, 'pumpkin', 0, false);
@@ -177,30 +215,43 @@ function stageSeason(state, particles) {
   state.orders = makeOrders('autumn', 5);
   state.seeds = { lettuce: 2, carrot: 3, strawberry: 0, tomato: 0, chilli: 0, pumpkin: 1 };
   state.harvest = { lettuce: 6, carrot: 4, strawberry: 0, tomato: 2, chilli: 3, pumpkin: 1 };
-  state.selectedTool = 'water';
+  state.selectedTool = 'harvest';
   state.weatherToday = 'cloudy';
   state.timeOfDay = 0.92;
   state.lastMessage = 'The first frost has come. The season is over.';
+  const camera = { zoom: 1.85, px: 640, py: 440 };
+  const gardener = { x: 520, y: 505, pose: 'idle' };
+  // Lantern light pooling on four beds across the garden.
+  const lanterns = [
+    tileToScreen(2, 1),
+    tileToScreen(0, 2),
+    tileToScreen(3, 2),
+    tileToScreen(1, 3),
+  ];
   // Confetti mid-fall across the whole frame: spread each piece down the
-  // screen by its staged age, so the frozen frame is full of it.
+  // screen by its staged age, so the frozen frame is full of it. The pieces
+  // are staged in screen coordinates and converted to world coordinates,
+  // because the particles are drawn inside the camera transform.
   spawnConfetti(particles, 60);
   particles.forEach((part, i) => {
     if (part.kind !== 'confetti') return;
     const age = ((i * 0.13) % 2.2);
     part.age = age;
-    part.x = (i * 173 + 41) % 1280;
-    part.y = (i * 137) % 700;
+    const sx = (i * 173 + 41) % 1280;
+    const sy = (i * 137) % 700;
+    part.x = camera.px + (sx - camera.px) / camera.zoom;
+    part.y = camera.py + (sy - camera.py) / camera.zoom;
     part.rot += part.vr * age;
   });
-  return { hover: null, seasonComplete: true };
+  return { hover: null, camera, gardener, lanterns, snow: true, seasonBanner: true };
 }
 
 const STAGES = { title: stageTitle, market: stageMarket, rain: stageRain, season: stageSeason };
 
 /**
- * Set `state` to the named scene and return the view for it (hover tile, and
- * whether the start screen or the season-complete screen goes up).
- * Any unknown name is the title.
+ * Set `state` to the named scene and return the view for it (hover tile,
+ * camera, gardener, and which canvas lockups go up). Any unknown name is
+ * the title.
  */
 export function stageShot(name, state, particles) {
   const fresh = freshState();

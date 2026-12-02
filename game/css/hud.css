@@ -423,3 +423,28 @@ html, body {
   color: #1c2f16;
 }
 .start-enter { font-size: 15px; color: #6b5a3e; margin: 10px 0 0 0; }
+
+/* Shot mode (?shot=): the garden is the hero, so the control panes go away
+   and only the information the shot's story needs stays up. Normal play is
+   untouched — these rules only apply with body.shot.
+   - seeds, harvest and upgrades: hidden in every shot.
+   - toolbar, toast and inspector: hidden in every shot (controls, not story).
+   - season + orders: only in the market shot; season alone in the frost shot.
+   - the cover shot hides the top bar too — a pure garden with its title. */
+body.shot .seeds-pane,
+body.shot .harvest-pane,
+body.shot .upgrades-bar,
+body.shot .toolbar,
+body.shot .toast,
+body.shot .inspector,
+body.shot .season-pane,
+body.shot .orders-pane { display: none; }
+body.shot.shot-market .season-pane,
+body.shot.shot-market .orders-pane { display: block; }
+body.shot.shot-season .season-pane { display: block; }
+body.shot.shot-title .topbar { display: none; }
+/* The top bar compacts to one slim row in shot mode. */
+body.shot .topbar { height: 44px; padding: 0 14px; }
+body.shot .title { font-size: 22px; }
+body.shot .money { font-size: 18px; }
+body.shot .day-line { font-size: 16px; }

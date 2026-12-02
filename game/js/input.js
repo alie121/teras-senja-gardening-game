@@ -42,11 +42,11 @@ export function attachInput(canvas, view, handlers) {
   }
   function onMove(ev) {
     const p = eventToLogical(canvas, ev);
-    handlers.onHover(screenToTile(p.x, p.y));
+    handlers.onHover(screenToTile(p.x, p.y, view.camera));
   }
   function onClick(ev) {
     const p = eventToLogical(canvas, ev);
-    const tile = screenToTile(p.x, p.y);
+    const tile = screenToTile(p.x, p.y, view.camera);
     if (tile) handlers.onUseTile(tile.col, tile.row);
   }
   function onLeave() {

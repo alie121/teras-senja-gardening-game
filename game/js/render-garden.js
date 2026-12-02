@@ -1,14 +1,20 @@
 // render-garden.js — beds, soil, plants at every stage, sky and weather.
-// One frame: sky gradient (season + time of day), distant hills and the night
-// market's rooftops, the terraced ground, then every tile back-to-front
-// (depthOrder) so no plant is ever painted over a bed in front of it.
-// The watering can is drawn last, in world space over the hovered tile.
+// One frame, in three passes so a shot camera can zoom the garden without
+// moving the sky or the HUD:
+//   drawSky      — full-frame: sky gradient, hills, rooftops, trees, bird.
+//   drawGarden   — world space (inside the camera transform): ground, beds,
+//                  plants, gardener, sprinkler, lantern pools, critters.
+//   drawOverlays — full-frame, after the transform is restored: rain
+//                  streaks, the golden-hour and night washes, snow, and the
+//                  shot-mode title lockup / season banner.
+// The watering can is drawn last in world space, in the gardener's hand
+// when a gardener is watering, otherwise over the hovered tile as before.
 
 import { COLS, ROWS } from './garden-state.js';
 import { CROP_BY_ID, stageOf } from './crops.js';
 import { TILE_W, TILE_H, ORIGIN_X, ORIGIN_Y, tileToScreen, tileCorners, depthOrder } from './iso-grid.js';
 import { drawCropAtStage } from './render-plants.js';
-import { skyColors, drawSunMoon, drawStars, drawClouds, drawFireflies, drawRainSplashes, drawCritters } from './ambient.js';
+import { skyColors, drawSunMoon, drawStars, drawClouds, drawFireflies, drawRainSplashes, drawCritters, drawBird, drawSnow } from './ambient.js';
 
 function soilColor(moisture, fertility) {
   // Wet soil is dark; dry soil is pale; tired soil is dusty and grey.
@@ -97,6 +103,260 @@ export function drawWateringCan(ctx, x, y, tipped) {
   ctx.restore();
 }
 
+/**
+ * The gardener, drawn from vectors like the watering can: thick shapes,
+ * dark outlines, warm colours. Feet at (x, y), about 170 px tall in world
+ * space, facing right toward the bed they tend. Poses: 'water' (right arm
+ * out holding the can), 'harvest' (basket on the left arm, right arm
+ * reaching for a ripe bed), 'idle' (arms at the sides, a slow sway).
+ */
+export function drawGardener(ctx, x, y, pose, t) {
+  const sway = pose === 'idle' ? Math.sin(t * 1.2) * 0.02 : 0;
+  // Shadow on the ground.
+  ctx.fillStyle = 'rgba(40, 26, 10, 0.25)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 4, 34, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(sway);
+  const OUT = '#3a2a12';
+  const SKIN = '#e8b88a';
+  const SHIRT = '#d95d39';
+  const DENIM = '#3a6ea5';
+  // Boots.
+  ctx.fillStyle = '#4a3220';
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(-16, -20, 15, 20, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.roundRect(2, -20, 15, 20, 4);
+  ctx.fill();
+  ctx.stroke();
+  // Overalls: legs and bib.
+  ctx.fillStyle = DENIM;
+  ctx.beginPath();
+  ctx.moveTo(-17, -96);
+  ctx.lineTo(17, -96);
+  ctx.lineTo(15, -18);
+  ctx.lineTo(2, -18);
+  ctx.lineTo(0, -52);
+  ctx.lineTo(-2, -18);
+  ctx.lineTo(-15, -18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.roundRect(-12, -96, 24, 26, 4);
+  ctx.fill();
+  ctx.stroke();
+  // Shirt: torso and shoulders, under the bib straps.
+  ctx.fillStyle = SHIRT;
+  ctx.beginPath();
+  ctx.roundRect(-19, -132, 38, 40, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-10, -96);
+  ctx.lineTo(-10, -128);
+  ctx.moveTo(10, -96);
+  ctx.lineTo(10, -128);
+  ctx.stroke();
+  // Arms.
+  ctx.strokeStyle = SHIRT;
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  if (pose === 'water') {
+    // Left arm hangs; right arm reaches forward-down to hold the can.
+    ctx.beginPath();
+    ctx.moveTo(-17, -124);
+    ctx.lineTo(-22, -94);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(16, -124);
+    ctx.lineTo(38, -88);
+    ctx.stroke();
+  } else if (pose === 'harvest') {
+    // Left arm cradles the basket; right arm reaches up for the fruit.
+    ctx.beginPath();
+    ctx.moveTo(-17, -124);
+    ctx.lineTo(-26, -96);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(16, -124);
+    ctx.lineTo(42, -108);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(-17, -124);
+    ctx.lineTo(-21, -94);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(17, -124);
+    ctx.lineTo(21, -94);
+    ctx.stroke();
+  }
+  // Hands.
+  ctx.fillStyle = SKIN;
+  if (pose === 'water') {
+    ctx.beginPath();
+    ctx.arc(-22, -92, 5, 0, Math.PI * 2);
+    ctx.arc(38, -88, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (pose === 'harvest') {
+    ctx.beginPath();
+    ctx.arc(-26, -94, 5, 0, Math.PI * 2);
+    ctx.arc(42, -108, 5, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.arc(-21, -92, 5, 0, Math.PI * 2);
+    ctx.arc(21, -92, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Basket on the left arm for the harvest pose, full of fruit.
+  if (pose === 'harvest') {
+    ctx.fillStyle = '#b07a3a';
+    ctx.strokeStyle = OUT;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-40, -96);
+    ctx.lineTo(-14, -96);
+    ctx.lineTo(-18, -76);
+    ctx.lineTo(-36, -76);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ff3b30';
+    ctx.beginPath();
+    ctx.arc(-34, -98, 4, 0, Math.PI * 2);
+    ctx.arc(-27, -100, 4, 0, Math.PI * 2);
+    ctx.arc(-20, -98, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ff8c42';
+    ctx.beginPath();
+    ctx.arc(-30, -96, 3.5, 0, Math.PI * 2);
+    ctx.arc(-23, -97, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Head.
+  ctx.fillStyle = SKIN;
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(2, -148, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Eyes and a smile.
+  ctx.fillStyle = OUT;
+  ctx.beginPath();
+  ctx.arc(8, -150, 1.8, 0, Math.PI * 2);
+  ctx.arc(15, -150, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(11, -142, 4, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+  // Straw hat: wide brim, domed crown, dark band.
+  ctx.fillStyle = '#e8c85a';
+  ctx.strokeStyle = '#b8933a';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(2, -160, 30, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(2, -160, 14, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#8a6a2a';
+  ctx.fillRect(-12, -166, 28, 5);
+  ctx.restore();
+}
+
+/** Where the can sits when the gardener holds it (pose 'water'). */
+export function gardenerCanPosition(x, y) {
+  return { x: x + 38, y: y - 88 };
+}
+
+/** A sprinkler post on the grass, spraying a fan of droplets over the beds. */
+export function drawSprinkler(ctx, x, y, t) {
+  ctx.fillStyle = 'rgba(40, 26, 10, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 3, 14, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#5d6b73';
+  ctx.strokeStyle = '#3a2a12';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x - 3, y - 34, 6, 36, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#c9a227';
+  ctx.beginPath();
+  ctx.arc(x, y - 36, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // A fan of droplets, seeded by index so the frozen frame replays exactly.
+  for (let i = 0; i < 12; i += 1) {
+    const a = -Math.PI * (0.12 + (i % 6) * 0.13);
+    const r = 20 + Math.floor(i / 6) * 16 + ((i * 7) % 5);
+    const dx = Math.cos(a) * r;
+    const dy = Math.sin(a) * r * 0.55 - 36;
+    const tw = 0.5 + 0.5 * Math.sin(t * 3 + i * 1.9);
+    ctx.fillStyle = `rgba(150, 200, 255, ${(0.45 + 0.4 * tw).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(x + dx, y + dy, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/**
+ * Warm pools of lantern light on the beds, plus the lantern posts on the
+ * front grass that cast them. World space, drawn after the plants.
+ */
+export function drawLanternPools(ctx, spots) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const s of spots) {
+    const grad = ctx.createRadialGradient(s.x, s.y, 6, s.x, s.y, 90);
+    grad.addColorStop(0, 'rgba(255, 180, 90, 0.5)');
+    grad.addColorStop(0.5, 'rgba(255, 180, 90, 0.22)');
+    grad.addColorStop(1, 'rgba(255, 180, 90, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 90, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // The posts: dark poles on the front grass, each with a glowing lantern.
+  for (const [px, py] of [[380, 575], [640, 585], [900, 575]]) {
+    ctx.fillStyle = '#3a2a12';
+    ctx.fillRect(px - 2, py - 34, 4, 34);
+    const glow = ctx.createRadialGradient(px, py - 40, 2, px, py - 40, 22);
+    glow.addColorStop(0, 'rgba(255, 210, 110, 0.9)');
+    glow.addColorStop(1, 'rgba(255, 210, 110, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(px, py - 40, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    ctx.strokeStyle = '#3a2a12';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(px - 6, py - 50, 12, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
 function drawHills(ctx, season, timeOfDay, time, weather, night) {
   const sky = skyColors(timeOfDay, season);
   const grad = ctx.createLinearGradient(0, 0, 0, 720);
@@ -183,14 +443,21 @@ function drawRain(ctx, seed, time) {
   }
 }
 
+/** Pass 1 — the sky and everything fixed to the frame, never zoomed. */
+export function drawSky(ctx, state, view) {
+  const sky = skyColors(view.timeOfDay, view.season);
+  drawHills(ctx, view.season, view.timeOfDay, view.time, view.weather, sky.night);
+  if (view.bird) drawBird(ctx, view.bird, view.time);
+}
+
 /**
- * Draw the whole garden. `view` carries the hover tile, the selected tool,
- * the animation clock, the weather, the season and the time of day.
+ * Pass 2 — the garden itself, in world space. The caller applies the shot
+ * camera before this and restores it after, so the beds, the gardener and
+ * the particles all zoom together.
  */
 export function drawGarden(ctx, state, view) {
   const season = view.season;
   const sky = skyColors(view.timeOfDay, season);
-  drawHills(ctx, season, view.timeOfDay, view.time, view.weather, sky.night);
 
   // Soft grass ellipse anchoring the plot to the ground.
   ctx.fillStyle = 'rgba(90, 140, 60, 0.55)';
@@ -226,6 +493,13 @@ export function drawGarden(ctx, state, view) {
       for (let i = 1; i < corners.length; i += 1) ctx.lineTo(corners[i].x, corners[i].y);
       ctx.closePath();
       ctx.fill();
+      // Rain makes a wet bed glisten: a bright specular streak on the soil.
+      if (view.weather === 'rain') {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(centre.x - 18, centre.y - 6, 26, 7, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     if (tile.cropId) {
       // A ripe crop gets a warm ground ring (drawn under the plant) so it
@@ -280,8 +554,20 @@ export function drawGarden(ctx, state, view) {
     }
   }
 
-  // The watering can in hand, over the hovered tile (or the garden's centre).
-  if (view.tool === 'water') {
+  // Warm lantern light pooling on the beds, before the gardener walks in.
+  if (view.lanterns) drawLanternPools(ctx, view.lanterns);
+
+  // The gardener, standing in the aisle in front of the beds.
+  if (view.gardener) {
+    drawGardener(ctx, view.gardener.x, view.gardener.y, view.gardener.pose, view.time);
+  }
+
+  // The watering can: in the gardener's hand when they water, otherwise
+  // floating over the hovered tile as before.
+  if (view.gardener && view.gardener.pose === 'water') {
+    const pos = gardenerCanPosition(view.gardener.x, view.gardener.y);
+    drawWateringCan(ctx, pos.x, pos.y, true);
+  } else if (view.tool === 'water') {
     const target = view.hover
       ? tileToScreen(view.hover.col, view.hover.row)
       : { x: ORIGIN_X, y: ORIGIN_Y + 60 };
@@ -289,22 +575,76 @@ export function drawGarden(ctx, state, view) {
     drawWateringCan(ctx, pos.x, pos.y, true);
   }
 
+  if (view.sprinkler) drawSprinkler(ctx, view.sprinkler.x, view.sprinkler.y, view.time);
+
   if (view.weather === 'rain') {
-    drawRain(ctx, state.day, view.time);
     drawRainSplashes(ctx, state.day, view.time);
   }
 
   drawCritters(ctx, state, view);
   drawFireflies(ctx, view.time, sky.night);
+}
 
+/**
+ * Pass 3 — everything that stays fixed to the frame: rain streaks, the
+ * golden-hour warmth and the night's blue wash, snow, and the shot-mode
+ * title lockup / season banner. No DOM scrim is used in shot mode, so the
+ * garden is never darkened by a layer above it.
+ */
+export function drawOverlays(ctx, state, view) {
+  const sky = skyColors(view.timeOfDay, view.season);
+  if (view.weather === 'rain') {
+    drawRain(ctx, state.day, view.time);
+  }
   // Golden-hour warmth and the night's blue wash, over everything.
   if (sky.golden > 0.05) {
     ctx.fillStyle = `rgba(255, 150, 60, ${(0.10 * sky.golden).toFixed(3)})`;
     ctx.fillRect(0, 0, 1280, 720);
   }
   if (sky.night > 0.05) {
-    ctx.fillStyle = `rgba(16, 24, 64, ${(0.28 * sky.night).toFixed(3)})`;
+    ctx.fillStyle = `rgba(16, 24, 64, ${(0.18 * sky.night).toFixed(3)})`;
     ctx.fillRect(0, 0, 1280, 720);
+  }
+  if (view.snow) drawSnow(ctx, state.day, view.time);
+
+  if (view.titleLockup) {
+    // The cover title, bottom-left, two lines, no backdrop panel: cream
+    // text with a dark outline so it reads over the garden.
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = '800 46px system-ui, sans-serif';
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = 'rgba(30, 24, 12, 0.85)';
+    ctx.strokeText('TWILIGHT TERRACES', 44, 648);
+    ctx.fillStyle = '#fff8e7';
+    ctx.fillText('TWILIGHT TERRACES', 44, 648);
+    ctx.font = '600 21px system-ui, sans-serif';
+    ctx.lineWidth = 5;
+    ctx.strokeText('A terraced garden above the night market — mouse + keyboard', 46, 682);
+    ctx.fillStyle = '#ffeec2';
+    ctx.fillText('A terraced garden above the night market — mouse + keyboard', 46, 682);
+  }
+
+  if (view.seasonBanner) {
+    const feats = Object.keys(state.feats ?? {}).length;
+    const line1 = 'Season complete';
+    const line2 = `${state.earned} coins · ${state.harvestedTotal} harvests · ${feats} feats`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    // A corner banner: a small dark plate behind the text, never a scrim.
+    ctx.fillStyle = 'rgba(20, 30, 16, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(24, 64, 470, 92, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#ffb703';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.font = '800 30px system-ui, sans-serif';
+    ctx.fillStyle = '#ffd166';
+    ctx.fillText(line1, 44, 102);
+    ctx.font = '600 20px system-ui, sans-serif';
+    ctx.fillStyle = '#fff8e7';
+    ctx.fillText(line2, 44, 134);
   }
 }
 

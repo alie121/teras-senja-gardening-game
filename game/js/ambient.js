@@ -246,7 +246,57 @@ export function updateBird(world, dt) {
   }
 }
 
-function drawBird(ctx, bird, time) {
+/**
+ * All the small lives, drawn over the garden: two butterflies and a bee
+ * around the flowering beds, and a worm that pops out of the richest bed
+ * for a few seconds at a time. Pure functions of the clock (frozen in shot
+ * mode), so a screenshot replays exactly. World space: call inside the
+ * camera transform. The rooftop bird is separate (drawBird, screen space).
+ */
+export function drawCritters(ctx, state, view) {
+  const flowers = floweringTiles(state);
+  const spots = flowers.length > 0
+    ? flowers.map(({ col, row }) => tileToScreen(col, row))
+    : [{ x: ORIGIN_X, y: ORIGIN_Y + 40 }];
+  for (let i = 0; i < 2; i += 1) {
+    const spot = spots[i % spots.length];
+    const a = view.time * 1.1 + i * 2.4;
+    drawButterfly(ctx, spot.x + Math.cos(a) * 30, spot.y - 30 + Math.sin(a * 2) * 10, view.time, i * 1.9, i === 0 ? '#ff9f1c' : '#f7f7ff');
+  }
+  const beeA = spots[spots.length - 1];
+  const beeB = spots[0];
+  const f = (view.time / 4) % 1;
+  drawBee(ctx, beeA.x + (beeB.x - beeA.x) * f, beeA.y - 34 + (beeB.y - beeA.y) * f, view.time);
+  // The worm: out of the richest bed for the first seconds of each cycle.
+  if ((view.time % 24) < 3) {
+    let best = null;
+    let bestFertility = -1;
+    for (const tile of state.tiles) {
+      if (tile.fertility > bestFertility) {
+        bestFertility = tile.fertility;
+        best = tile;
+      }
+    }
+    if (best) {
+      const idx = state.tiles.indexOf(best);
+      const col = idx % COLS;
+      const row = Math.floor(idx / COLS);
+      const c = tileToScreen(col, row);
+      const wiggle = Math.sin(view.time * 6) * 3;
+      ctx.strokeStyle = '#e88ca0';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(c.x - 6, c.y + 4);
+      ctx.quadraticCurveTo(c.x - 4 + wiggle, c.y - 8, c.x + wiggle, c.y - 12);
+      ctx.stroke();
+    }
+  }
+}
+
+/** The rooftop bird, drawn in screen space over the sky (not the garden). */
+export function drawBird(ctx, bird, time) {
+  if (!bird || bird.mode === 'gone') return;
   const flying = bird.mode === 'flying';
   const flap = flying ? Math.sin(time * 22) * 0.9 : 0;
   ctx.save();
@@ -282,49 +332,29 @@ function drawBird(ctx, bird, time) {
 }
 
 /**
- * All the small lives, drawn over the garden: two butterflies and a bee
- * around the flowering beds, the rooftop bird, and a worm that pops out of
- * the richest bed for a few seconds at a time. Pure functions of the clock
- * (frozen in shot mode), so a screenshot replays exactly.
+ * Fine snow over the whole frame. Positions come from the flake index
+ * (a seeded shuffle), never Math.random, so a frozen shot replays exactly.
+ * Screen space: call after the camera transform is restored.
  */
-export function drawCritters(ctx, state, view) {
-  const flowers = floweringTiles(state);
-  const spots = flowers.length > 0
-    ? flowers.map(({ col, row }) => tileToScreen(col, row))
-    : [{ x: ORIGIN_X, y: ORIGIN_Y + 40 }];
-  for (let i = 0; i < 2; i += 1) {
-    const spot = spots[i % spots.length];
-    const a = view.time * 1.1 + i * 2.4;
-    drawButterfly(ctx, spot.x + Math.cos(a) * 30, spot.y - 30 + Math.sin(a * 2) * 10, view.time, i * 1.9, i === 0 ? '#ff9f1c' : '#f7f7ff');
+export function drawSnow(ctx, seed, time) {
+  const rnd = mulberry32(seed * 1013 + 7);
+  const xs = [];
+  const ys = [];
+  const ss = [];
+  for (let i = 0; i < 90; i += 1) {
+    xs.push(rnd() * 1280);
+    ys.push(rnd() * 720);
+    ss.push(1 + rnd() * 2.2);
   }
-  const beeA = spots[spots.length - 1];
-  const beeB = spots[0];
-  const f = (view.time / 4) % 1;
-  drawBee(ctx, beeA.x + (beeB.x - beeA.x) * f, beeA.y - 34 + (beeB.y - beeA.y) * f, view.time);
-  if (view.bird && view.bird.mode !== 'gone') drawBird(ctx, view.bird, view.time);
-  // The worm: out of the richest bed for the first seconds of each cycle.
-  if ((view.time % 24) < 3) {
-    let best = null;
-    let bestFertility = -1;
-    for (const tile of state.tiles) {
-      if (tile.fertility > bestFertility) {
-        bestFertility = tile.fertility;
-        best = tile;
-      }
-    }
-    if (best) {
-      const idx = state.tiles.indexOf(best);
-      const col = idx % COLS;
-      const row = Math.floor(idx / COLS);
-      const c = tileToScreen(col, row);
-      const wiggle = Math.sin(view.time * 6) * 3;
-      ctx.strokeStyle = '#e88ca0';
-      ctx.lineWidth = 4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(c.x - 6, c.y + 4);
-      ctx.quadraticCurveTo(c.x - 4 + wiggle, c.y - 8, c.x + wiggle, c.y - 12);
-      ctx.stroke();
-    }
+  for (let i = 0; i < 90; i += 1) {
+    const drift = Math.sin(time * 0.8 + i * 1.3) * 8;
+    const fall = (time * 12 + i * 29) % 720;
+    const y = (ys[i] + fall) % 720;
+    const x = (xs[i] + drift + 1280) % 1280;
+    const tw = 0.5 + 0.5 * Math.sin(time * 2 + i * 2.7);
+    ctx.fillStyle = `rgba(255, 255, 255, ${(0.35 + 0.45 * tw).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(x, y, ss[i], 0, Math.PI * 2);
+    ctx.fill();
   }
 }

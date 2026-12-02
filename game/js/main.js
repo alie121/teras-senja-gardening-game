@@ -10,7 +10,7 @@ import { advanceDay } from './growth.js';
 import { daySummary } from './calendar.js';
 import { buildHud, updateHud, showOverlay, hideOverlay, showStartOverlay, hideStartOverlay, helpLines } from './render-hud.js';
 import { attachInput, cycleSeed } from './input.js';
-import { startLoop } from './game-loop.js';
+import { startLoop, DEFAULT_CAMERA } from './game-loop.js';
 import { stageShot, demoGarden } from './shots.js';
 import { createParticles, spawnDroplets, spawnHarvestPop, spawnPlantPuff, spawnCoinFly, spawnConfetti } from './particles.js';
 import { tileToScreen } from './iso-grid.js';
@@ -38,6 +38,13 @@ const world = {
   started: shotMode,
   displayedCoins: state.money,
   bird: { mode: 'perched', x: BIRD_PERCH.x, y: BIRD_PERCH.y, t: 0, timer: 0, x0: BIRD_PERCH.x, y0: BIRD_PERCH.y },
+  camera: DEFAULT_CAMERA,
+  gardener: null,
+  sprinkler: null,
+  lanterns: null,
+  snow: false,
+  titleLockup: false,
+  seasonBanner: false,
 };
 
 /** After an action: toast the message, play its sound, then toast any feat it unlocked. */
@@ -260,11 +267,20 @@ if (shotMode) {
   const view = stageShot(shotName, state, particles);
   world.hover = view.hover ?? null;
   world.displayedCoins = state.money;
+  // The shot's camera, gardener and lockups; the HUD follows the shot too.
+  world.camera = view.camera ?? DEFAULT_CAMERA;
+  world.gardener = view.gardener ?? null;
+  world.sprinkler = view.sprinkler ?? null;
+  world.lanterns = view.lanterns ?? null;
+  world.snow = view.snow ?? false;
+  world.titleLockup = view.titleLockup ?? false;
+  world.seasonBanner = view.seasonBanner ?? false;
+  document.body.classList.add('shot', `shot-${shotName}`);
   world.refs = buildHud(handlers);
   attachInput(canvas, world, handlers);
   updateHud(world.refs, state, { hover: world.hover, muted: world.muted, handlers, displayedCoins: world.displayedCoins });
-  if (view.startOverlay) showStartOverlay(world.refs);
-  if (view.seasonComplete) showSeasonComplete();
+  // No DOM scrim in shot mode: the title lockup and the season banner are
+  // drawn on the canvas, so the garden is never darkened by a layer above it.
 } else {
   // Attract mode: a demo garden lives behind the start screen.
   Object.assign(state, demoGarden());

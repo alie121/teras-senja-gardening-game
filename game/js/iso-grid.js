@@ -26,9 +26,14 @@ export function tileToScreen(col, row) {
  * Screen point -> tile, or null when the point lands on no diamond.
  * Inverts the projection, then checks the point really sits inside that
  * tile's diamond (a point near a corner belongs to a neighbour) and that
- * the tile is inside the garden at all.
+ * the tile is inside the garden at all. With a shot camera active, the
+ * screen point is converted back to world coordinates first.
  */
-export function screenToTile(px, py) {
+export function screenToTile(px, py, camera = null) {
+  if (camera && camera.zoom !== 1) {
+    px = camera.px + (px - camera.px) / camera.zoom;
+    py = camera.py + (py - camera.py) / camera.zoom;
+  }
   const dx = px - ORIGIN_X;
   const dy = py - ORIGIN_Y;
   const u = dx / (TILE_W / 2);

@@ -59,15 +59,26 @@ export function spawnPlantPuff(particles, x, y) {
   }
 }
 
-/** Coins arcing from a sale to the coin counter in the top bar. */
-export function spawnCoinFly(particles, x, y) {
+/**
+ * Coins arcing from a sale to the coin counter in the top bar. The counter
+ * sits at screen point (640, 30); when a shot camera is active the coins
+ * are drawn inside its transform, so the target is converted to world
+ * coordinates first (zoom 1 leaves it untouched).
+ */
+export function spawnCoinFly(particles, x, y, camera = null) {
+  let x1 = 640;
+  let y1 = 30;
+  if (camera && camera.zoom !== 1) {
+    x1 = camera.px + (x1 - camera.px) / camera.zoom;
+    y1 = camera.py + (y1 - camera.py) / camera.zoom;
+  }
   for (let i = 0; i < 3; i += 1) {
     particles.push({
       kind: 'coin',
       x0: x + (i - 1) * 10,
       y0: y - i * 6,
-      x1: 640,
-      y1: 30,
+      x1,
+      y1,
       age: -i * 0.12,
       life: 0.8,
       size: 9,

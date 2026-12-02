@@ -4,7 +4,7 @@
 // canvas sits behind it; this module only builds and refreshes the panes.
 
 import { CROPS, CROP_BY_ID, stageOf, STAGE_NAMES } from './crops.js';
-import { TOOLS, TOOL_NAMES, COMPOST_PRICE, COLS } from './garden-state.js';
+import { TOOLS, TOOL_NAMES, COMPOST_PRICE, COLS, sellPriceFor, priceArrow } from './garden-state.js';
 import { WEATHER_LABEL } from './growth.js';
 import { dayLabel, dayProgress, daysLeft, SEASON_SPANS } from './calendar.js';
 import { drawCropIcon } from './render-plants.js';
@@ -148,7 +148,7 @@ function harvestRow(state, handlers, crop) {
   drawCropIcon(icon, crop.id);
   row.appendChild(el('span', 'crop-name', crop.name));
   row.appendChild(el('span', 'crop-count', `×${state.harvest[crop.id] ?? 0}`));
-  const sell = el('button', 'sell-btn', `Sell ${crop.sellPrice}`);
+  const sell = el('button', 'sell-btn', `Sell ${sellPriceFor(crop.id, state.day)}${priceArrow(crop.id, state.day)}`);
   sell.disabled = (state.harvest[crop.id] ?? 0) <= 0;
   sell.addEventListener('click', () => handlers.onSellCrop(crop.id));
   row.appendChild(sell);
@@ -233,6 +233,7 @@ export function helpLines() {
     'Sleep (Space): end the day. Rain waters every bed for free.',
     'Strawberry grows in spring only. Chilli in summer only. Pumpkin only ripens in autumn — plant it in summer and wait.',
     'Day 31 brings the first frost: tender crops wither. Carrots and pumpkins stand it.',
+    'Market prices move every day: ↑ pays above the usual price, ↓ below it. Sell on an up day — or wait for a better one.',
     'Sell your harvest in the Harvest pane, buy seeds in the Seeds pane.',
   ];
 }

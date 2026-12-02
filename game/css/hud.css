@@ -88,11 +88,11 @@ html, body {
 .seed-row.selected { background: #ffd166; outline: 3px solid #e07b00; }
 .crop-icon { flex: none; width: 34px; height: 34px; }
 .crop-name { flex: 1; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.crop-count { font-size: 18px; font-weight: 800; min-width: 30px; text-align: right; }
+.crop-count { font-size: 18px; font-weight: 800; min-width: 24px; text-align: right; }
 .buy-btn, .sell-btn {
   font-size: 15px;
   font-weight: 700;
-  padding: 4px 6px;
+  padding: 4px 5px;
   border-radius: 6px;
   border: 2px solid #5d4426;
   background: #fff;

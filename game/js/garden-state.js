@@ -132,26 +132,27 @@ export function buySeed(state, cropId) {
   return state.lastMessage;
 }
 
-/** Sell one harvested crop. */
+/** Sell one harvested crop, at today's market price. */
 export function sellHarvest(state, cropId) {
   const crop = CROP_BY_ID[cropId];
   if (!crop) return null;
   if ((state.harvest[cropId] ?? 0) <= 0) return 'Nothing to sell.';
+  const price = sellPriceFor(cropId, state.day);
   state.harvest[cropId] -= 1;
-  state.money += crop.sellPrice;
-  state.earned += crop.sellPrice;
-  state.lastMessage = `Sold 1 × ${crop.name} for ${crop.sellPrice} coins.`;
+  state.money += price;
+  state.earned += price;
+  state.lastMessage = `Sold 1 × ${crop.name} for ${price} coins.`;
   return state.lastMessage;
 }
 
-/** Sell every harvested crop at once. */
+/** Sell every harvested crop at once, each at today's market price. */
 export function sellAllHarvest(state) {
   let total = 0;
   let count = 0;
   for (const crop of CROPS) {
     const n = state.harvest[crop.id] ?? 0;
     if (n > 0) {
-      total += n * crop.sellPrice;
+      total += n * sellPriceFor(crop.id, state.day);
       count += n;
       state.harvest[crop.id] = 0;
     }
@@ -161,6 +162,29 @@ export function sellAllHarvest(state) {
   state.earned += total;
   state.lastMessage = `Sold ${count} crops for ${total} coins.`;
   return state.lastMessage;
+}
+
+/**
+ * The market moves every day: a crop's sell price drifts ±15% from its
+ * base, seeded by the day and the crop, so the same day always pays the
+ * same price. Selling on an up day — or waiting for one — is a real choice.
+ */
+export function priceDrift(cropId, day) {
+  const idx = CROPS.findIndex((c) => c.id === cropId);
+  const rnd = mulberry32((day * 2654435761 + idx * 101 + 13) >>> 0);
+  return (rnd() - 0.5) * 0.3;
+}
+
+/** Today's sell price for a crop: its base price moved by the day's drift. */
+export function sellPriceFor(cropId, day) {
+  const crop = CROP_BY_ID[cropId];
+  return Math.max(1, Math.round(crop.sellPrice * (1 + priceDrift(cropId, day))));
+}
+
+/** Arrow for the drift: up when today pays above base, down when below. */
+export function priceArrow(cropId, day) {
+  const d = priceDrift(cropId, day);
+  return d > 0.02 ? '↑' : d < -0.02 ? '↓' : '→';
 }
 
 /** Day 1–10 spring, 11–20 summer, 21–30 autumn, 31 frost. */

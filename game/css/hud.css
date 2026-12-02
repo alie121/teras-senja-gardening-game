@@ -442,6 +442,18 @@ body.shot .orders-pane { display: none; }
 body.shot.shot-market .season-pane,
 body.shot.shot-market .orders-pane { display: block; }
 body.shot.shot-season .season-pane { display: block; }
+/* The brief requires a seed and harvest inventory on screen, so the
+   harvest pane is back in the cover and rain shots, and the seeds pane
+   too. In shot mode the panes are narrower (less garden covered) and
+   tighter (the Sell-all button is a control, not inventory, so it is
+   hidden); the harvest pane sits right under the seeds pane so its
+   bottom clears the canvas title lockup. */
+body.shot.shot-title .harvest-pane,
+body.shot.shot-rain .harvest-pane { display: block; top: 340px; }
+body.shot.shot-title .seeds-pane,
+body.shot.shot-rain .seeds-pane { display: block; }
+body.shot .pane { width: 236px; padding: 4px 10px; }
+body.shot .sell-all { display: none; }
 body.shot.shot-title .topbar { display: none; }
 /* The top bar compacts to one slim row in shot mode. */
 body.shot .topbar { height: 44px; padding: 0 14px; }

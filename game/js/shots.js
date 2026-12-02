@@ -72,7 +72,9 @@ function gardenSummer(state) {
   stageBed(state, 4, 2, 'tomato', 0.25, true); // sprout
   stageBed(state, 0, 3, 'chilli', 1, true); // ripe red pods
   stageBed(state, 1, 3, 'carrot', 0.5, true); // leafy
-  stageBed(state, 2, 3, 'lettuce', 0.85, false); // flowering
+  // (2,3) is left bare on purpose: the gardener stands in front of it in
+  // the title, market and rain shots, so a plant there would be hidden
+  // behind him. Bare soil, not a hidden crop.
   stageBed(state, 3, 3, 'pumpkin', 0.45, true); // leafy
   stageBed(state, 4, 3, 'tomato', 1, true); // ripe
 }
@@ -131,7 +133,9 @@ function stageMarket(state, particles) {
   state.timeOfDay = 0.35;
   state.lastMessage = 'Harvested 2 × Lantern Tomato!';
   const camera = { zoom: 1.85, px: 580, py: 440 };
-  const gardener = { x: 590, y: 500, pose: 'harvest' };
+  // Moved ~90 px left from (590, 500): the harvest pop text used to sit
+  // right on his hat. He now stands in front of the bare (2,3) bed.
+  const gardener = { x: 500, y: 500, pose: 'harvest' };
   // A harvest pop on the ripe carrot bed, and coins already flying to the counter.
   const p = tileToScreen(2, 1);
   spawnHarvestPop(particles, p.x, p.y, '#ff3b30', '+2 Lantern Tomato');

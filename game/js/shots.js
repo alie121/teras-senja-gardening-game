@@ -8,6 +8,7 @@ import { freshState, plantSeed, waterTile, harvestTile, seasonOf } from './garde
 import { advanceDay } from './growth.js';
 import { spawnDroplets, spawnHarvestPop } from './particles.js';
 import { tileToScreen } from './iso-grid.js';
+import { canPosition, canRosePosition } from './render-garden.js';
 
 /** Plant a crop on a tile and pin its growth to an exact stage value. */
 function stageBed(state, col, row, cropId, growth, watered) {
@@ -94,7 +95,9 @@ function stageWater(state, particles) {
   const target = state.tiles[1 * 5 + 1];
   target.moisture = 92;
   const p = tileToScreen(1, 1);
-  spawnDroplets(particles, p.x + 77, p.y - 64, 14);
+  const pos = canPosition(p);
+  const rose = canRosePosition(pos.x, pos.y);
+  spawnDroplets(particles, rose.x, rose.y, 14);
   // Freeze the droplets mid-fall: step them a little so they hang in the air.
   for (const drop of particles) {
     drop.age = 0.22;

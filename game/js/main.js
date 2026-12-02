@@ -13,6 +13,7 @@ import { startLoop } from './game-loop.js';
 import { stageShot } from './shots.js';
 import { createParticles, spawnDroplets, spawnHarvestPop, spawnPlantPuff } from './particles.js';
 import { tileToScreen } from './iso-grid.js';
+import { canPosition, canRosePosition } from './render-garden.js';
 import { isMuted, setMuted, playPlant, playWater, playHarvest, playCoin, playSleep, playError, playClick } from './audio.js';
 
 const params = new URLSearchParams(location.search);
@@ -29,6 +30,7 @@ const world = {
   refs: null,
   handlers: null,
   hover: null,
+  kbFocus: false,
   dusk: false,
   muted: isMuted(),
   frozenTime: shotMode ? 1.2 : null,
@@ -47,6 +49,22 @@ function afterAction(message, sound) {
 const handlers = {
   onHover(tile) {
     world.hover = tile;
+    world.kbFocus = false;
+  },
+  onFocusTile(tile) {
+    world.hover = tile;
+    world.kbFocus = true;
+  },
+  onApplyFocused() {
+    if (world.hover) handlers.onUseTile(world.hover.col, world.hover.row);
+  },
+  onNewSeason() {
+    Object.assign(state, freshState());
+    saveGame(state);
+    hideOverlay(world.refs);
+    world.hover = null;
+    world.kbFocus = false;
+    updateHud(world.refs, state, { hover: world.hover, muted: world.muted, handlers });
   },
   onUseTile(col, row) {
     if (state.finished) return;
@@ -66,7 +84,9 @@ const handlers = {
       const before = tile ? tile.moisture : 0;
       const msg = waterTile(state, col, row);
       if (msg && tile && tile.moisture > before) {
-        spawnDroplets(particles, centre.x + 77, centre.y - 64, 14);
+        const pos = canPosition(centre);
+        const rose = canRosePosition(pos.x, pos.y);
+        spawnDroplets(particles, rose.x, rose.y, 14);
         afterAction(msg, 'water');
       } else {
         afterAction(msg, 'error');
@@ -147,9 +167,9 @@ function showSeasonComplete() {
   showOverlay(world.refs, 'The season is over', [
     `You earned ${state.earned} coins and harvested ${state.harvestedTotal} crops in 31 days.`,
     `Coins in hand: ${state.money}.`,
-    'The frost has come. Start a new season from the title screen — or keep tending the hardy beds.',
+    'The frost has come. Start a new season to try a different plan.',
     'Thank you for tending Twilight Terraces.',
-  ]);
+  ], { label: 'New season', onClick: () => handlers.onNewSeason() }, 'Look at the garden');
 }
 
 world.handlers = handlers;

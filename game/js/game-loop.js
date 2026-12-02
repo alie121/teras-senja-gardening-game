@@ -27,6 +27,7 @@ export function startLoop(world) {
     ctx.clearRect(0, 0, 1280, 720);
     const view = {
       hover: world.hover,
+      kbFocus: world.kbFocus,
       tool: world.state.selectedTool,
       time: world.frozenTime ?? frame * STEP,
       weather: world.state.weatherToday,

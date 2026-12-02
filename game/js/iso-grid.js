@@ -5,11 +5,13 @@
 
 import { COLS, ROWS } from './garden-state.js';
 
-export const TILE_W = 150;
-export const TILE_H = 75;
+export const TILE_W = 140;
+export const TILE_H = 70;
 
 // Garden origin on the 1280x720 canvas: the centre of tile (0, 0)'s diamond.
-export const ORIGIN_X = 640;
+// Centred on the free space between the panes: the plot spans x 325-955,
+// so its centre sits at 640 and ORIGIN_X is TILE_W/4 left of that.
+export const ORIGIN_X = 605;
 export const ORIGIN_Y = 300;
 
 /** Screen position of a tile's centre (the diamond's middle). */

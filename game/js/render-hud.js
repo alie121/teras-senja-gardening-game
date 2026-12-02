@@ -33,7 +33,6 @@ export function buildHud(handlers) {
   // Seeds pane (left).
   const seeds = el('section', 'pane seeds-pane');
   seeds.appendChild(el('h2', '', 'Seeds'));
-  seeds.appendChild(el('p', 'pane-hint', 'Click a row to select it.'));
   refs.seedRows = el('div', 'rows');
   seeds.appendChild(refs.seedRows);
   root.appendChild(seeds);
@@ -100,10 +99,20 @@ export function buildHud(handlers) {
   refs.overlayBody = el('div', 'overlay-body');
   refs.overlayClose = el('button', 'overlay-close', 'Continue');
   refs.overlayClose.addEventListener('click', () => handlers.onCloseOverlay());
+  refs.overlayAction = el('button', 'overlay-action hidden', '');
+  refs.overlayActionHandler = null;
+  refs.overlayAction.addEventListener('click', () => {
+    if (refs.overlayActionHandler) refs.overlayActionHandler();
+  });
   refs.overlay.appendChild(refs.overlayTitle);
   refs.overlay.appendChild(refs.overlayBody);
+  refs.overlay.appendChild(refs.overlayAction);
   refs.overlay.appendChild(refs.overlayClose);
   root.appendChild(refs.overlay);
+
+  // Screen-reader status line (visually hidden): filled from updateHud.
+  refs.statusEl = document.getElementById('status');
+  refs.lastStatusText = null;
 
   return refs;
 }
@@ -111,8 +120,8 @@ export function buildHud(handlers) {
 function seedRow(refs, state, handlers, crop) {
   const row = el('div', `seed-row${state.selectedCropId === crop.id ? ' selected' : ''}`);
   const icon = document.createElement('canvas');
-  icon.width = 28;
-  icon.height = 28;
+  icon.width = 34;
+  icon.height = 34;
   icon.className = 'crop-icon';
   row.appendChild(icon);
   drawCropIcon(icon, crop.id);
@@ -132,8 +141,8 @@ function seedRow(refs, state, handlers, crop) {
 function harvestRow(state, handlers, crop) {
   const row = el('div', 'harvest-row');
   const icon = document.createElement('canvas');
-  icon.width = 28;
-  icon.height = 28;
+  icon.width = 34;
+  icon.height = 34;
   icon.className = 'crop-icon';
   row.appendChild(icon);
   drawCropIcon(icon, crop.id);
@@ -148,6 +157,12 @@ function harvestRow(state, handlers, crop) {
 
 /** Refresh every pane from the state. Cheap enough to run every frame. */
 export function updateHud(refs, state, view) {
+  // Screen-reader line: write only when the message changes, so a live
+  // region does not repeat itself every frame.
+  if (state.lastMessage !== refs.lastStatusText) {
+    refs.lastStatusText = state.lastMessage;
+    if (refs.statusEl) refs.statusEl.textContent = state.lastMessage ?? '';
+  }
   refs.money.textContent = `Coins: ${state.money}`;
   refs.dayLine.textContent = `${dayLabel(state.day)} · ${WEATHER_LABEL[state.weatherToday] ?? 'Sunny'}`;
   refs.seasonLine.textContent = dayProgress(state.day);
@@ -184,9 +199,23 @@ export function updateHud(refs, state, view) {
   }
 }
 
-export function showOverlay(refs, title, lines) {
+/**
+ * Show the overlay. `action` is an optional extra button
+ * ({ label, onClick }); `closeLabel` relabels the Continue button.
+ * Both default to the plain overlay every other screen uses.
+ */
+export function showOverlay(refs, title, lines, action = null, closeLabel = 'Continue') {
   refs.overlayTitle.textContent = title;
   refs.overlayBody.replaceChildren(...lines.map((l) => el('p', '', l)));
+  refs.overlayClose.textContent = closeLabel;
+  if (action) {
+    refs.overlayAction.textContent = action.label;
+    refs.overlayActionHandler = action.onClick;
+    refs.overlayAction.classList.remove('hidden');
+  } else {
+    refs.overlayActionHandler = null;
+    refs.overlayAction.classList.add('hidden');
+  }
   refs.overlay.classList.remove('hidden');
 }
 
@@ -200,6 +229,7 @@ export function helpLines() {
     'Water (2): click a bed to soak it. Dry beds barely grow.',
     'Harvest (3): click a ripe crop (gold ring) to pick it.',
     `Compost (4): ${COMPOST_PRICE} coins, restores tired soil.`,
+    'Arrow keys move the bed cursor (Up/Down = row, Left/Right = column). Enter uses the tool on the focused bed.',
     'Sleep (Space): end the day. Rain waters every bed for free.',
     'Strawberry grows in spring only. Chilli in summer only. Pumpkin only ripens in autumn — plant it in summer and wait.',
     'Day 31 brings the first frost: tender crops wither. Carrots and pumpkins stand it.',

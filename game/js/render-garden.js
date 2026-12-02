@@ -41,6 +41,24 @@ function diamond(ctx, corners, fill, stroke, width) {
   }
 }
 
+/** Where the can sits when it hovers a tile's centre. */
+export function canPosition(target) {
+  return { x: target.x + 34, y: target.y - 46 };
+}
+
+/**
+ * The rose (spout tip) of a tipped can drawn at (x, y): where the water
+ * leaves. Derived from the can's own transform — scale 1.45, rotate -0.28,
+ * rose at local (32, -4) — never a hard-coded offset.
+ */
+export function canRosePosition(x, y) {
+  const sx = 32 * 1.45;
+  const sy = -4 * 1.45;
+  const cos = Math.cos(-0.28);
+  const sin = Math.sin(-0.28);
+  return { x: x + sx * cos - sy * sin, y: y + sx * sin + sy * cos };
+}
+
 /** The watering can, tipped toward the tile, with its own soft shadow. */
 export function drawWateringCan(ctx, x, y, tipped) {
   // Shadow on the soil below the can.
@@ -232,8 +250,10 @@ export function drawGarden(ctx, state, view) {
       ctx.restore();
     }
     // Hovered tile: thick warm outline, unmistakable in a still.
+    // A keyboard-driven focus gets a cooler outline so the two are distinct.
     if (view.hover && view.hover.col === col && view.hover.row === row) {
-      diamond(ctx, corners, 'rgba(255, 209, 102, 0.12)', '#ffb703', 4);
+      const color = view.kbFocus ? '#4cc9f0' : '#ffb703';
+      diamond(ctx, corners, 'rgba(255, 209, 102, 0.12)', color, 4);
     }
   }
 
@@ -242,7 +262,8 @@ export function drawGarden(ctx, state, view) {
     const target = view.hover
       ? tileToScreen(view.hover.col, view.hover.row)
       : { x: ORIGIN_X, y: ORIGIN_Y + 60 };
-    drawWateringCan(ctx, target.x + 34, target.y - 46, true);
+    const pos = canPosition(target);
+    drawWateringCan(ctx, pos.x, pos.y, true);
   }
 
   if (view.weather === 'rain') drawRain(ctx, state.day, view.time);

@@ -59,6 +59,42 @@ export function spawnPlantPuff(particles, x, y) {
   }
 }
 
+/** Coins arcing from a sale to the coin counter in the top bar. */
+export function spawnCoinFly(particles, x, y) {
+  for (let i = 0; i < 3; i += 1) {
+    particles.push({
+      kind: 'coin',
+      x0: x + (i - 1) * 10,
+      y0: y - i * 6,
+      x1: 640,
+      y1: 30,
+      age: -i * 0.12,
+      life: 0.8,
+      size: 9,
+    });
+  }
+}
+
+/** Confetti for an order delivered or a season completed. */
+export function spawnConfetti(particles, count = 40) {
+  const colors = ['#ffd166', '#ff6b6b', '#8fd694', '#4cc9f0', '#ff8fab', '#c77dff'];
+  for (let i = 0; i < count; i += 1) {
+    particles.push({
+      kind: 'confetti',
+      x: (i * 173 + 41) % 1280,
+      y: -20 - ((i * 97) % 120),
+      vx: ((i % 5) - 2) * 12,
+      vy: 55 + (i % 4) * 22,
+      age: 0,
+      life: 2.6,
+      size: 6.5,
+      color: colors[i % colors.length],
+      rot: (i % 6) * 0.9,
+      vr: ((i % 3) - 1) * 3,
+    });
+  }
+}
+
 export function updateParticles(particles, dt) {
   for (let i = particles.length - 1; i >= 0; i -= 1) {
     const p = particles[i];
@@ -67,11 +103,16 @@ export function updateParticles(particles, dt) {
       particles.splice(i, 1);
       continue;
     }
+    if (p.kind === 'coin') continue; // coins ride a fixed arc, aged only
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     if (p.kind === 'drop') p.vy += 260 * dt;
     if (p.kind === 'leaf') p.vy += 160 * dt;
     if (p.kind === 'puff') p.vy += 40 * dt;
+    if (p.kind === 'confetti') {
+      p.vy += 30 * dt;
+      p.rot += p.vr * dt;
+    }
   }
 }
 
@@ -99,6 +140,30 @@ export function drawParticles(ctx, particles) {
       ctx.strokeText(p.text, p.x, p.y);
       ctx.fillStyle = p.color;
       ctx.fillText(p.text, p.x, p.y);
+      ctx.globalAlpha = 1;
+    } else if (p.kind === 'coin') {
+      // Position rides the arc from the sale to the counter, by age alone.
+      const f = Math.max(0, Math.min(1, p.age / p.life));
+      const x = p.x0 + (p.x1 - p.x0) * f;
+      const y = p.y0 + (p.y1 - p.y0) * f - Math.sin(f * Math.PI) * 60;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#e07b00';
+      ctx.beginPath();
+      ctx.arc(x, y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(x, y, p.size - 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (p.kind === 'confetti') {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+      ctx.restore();
       ctx.globalAlpha = 1;
     }
   }

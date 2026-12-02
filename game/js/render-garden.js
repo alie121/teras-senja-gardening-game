@@ -5,17 +5,10 @@
 // The watering can is drawn last, in world space over the hovered tile.
 
 import { COLS, ROWS } from './garden-state.js';
-import { CROP_BY_ID } from './crops.js';
+import { CROP_BY_ID, stageOf } from './crops.js';
 import { TILE_W, TILE_H, ORIGIN_X, ORIGIN_Y, tileToScreen, tileCorners, depthOrder } from './iso-grid.js';
 import { drawCropAtStage } from './render-plants.js';
-
-const SKY = {
-  spring: ['#bfe8ff', '#e8f7d9'],
-  summer: ['#8fd0ff', '#fff3c4'],
-  autumn: ['#ffc98a', '#ffe9c9'],
-  frost: ['#c9d9e8', '#eef3f7'],
-  dusk: ['#ff9e7d', '#ffd9a0'],
-};
+import { skyColors, drawSunMoon, drawStars, drawClouds, drawFireflies, drawRainSplashes, drawCritters } from './ambient.js';
 
 function soilColor(moisture, fertility) {
   // Wet soil is dark; dry soil is pale; tired soil is dusty and grey.
@@ -104,17 +97,20 @@ export function drawWateringCan(ctx, x, y, tipped) {
   ctx.restore();
 }
 
-function drawHills(ctx, season, dusk) {
-  const sky = dusk ? SKY.dusk : SKY[season];
+function drawHills(ctx, season, timeOfDay, time, weather, night) {
+  const sky = skyColors(timeOfDay, season);
   const grad = ctx.createLinearGradient(0, 0, 0, 720);
-  grad.addColorStop(0, sky[0]);
-  grad.addColorStop(0.55, sky[1]);
+  grad.addColorStop(0, sky.top);
+  grad.addColorStop(0.55, sky.mid);
   grad.addColorStop(0.55, '#c9e39a');
   grad.addColorStop(1, '#8fbf6a');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1280, 720);
+  drawStars(ctx, time, night);
+  drawSunMoon(ctx, timeOfDay);
+  drawClouds(ctx, time, weather);
   // Distant hills.
-  ctx.fillStyle = dusk ? '#e08a5a' : '#9ccb7f';
+  ctx.fillStyle = night > 0.5 ? '#5a6b52' : '#9ccb7f';
   ctx.beginPath();
   ctx.moveTo(0, 210);
   ctx.quadraticCurveTo(320, 120, 640, 200);
@@ -124,7 +120,7 @@ function drawHills(ctx, season, dusk) {
   ctx.closePath();
   ctx.fill();
   // Night-market rooftops on the far terrace.
-  ctx.fillStyle = dusk ? '#7a4a3a' : '#8a6a4a';
+  ctx.fillStyle = night > 0.5 ? '#4a3630' : '#8a6a4a';
   for (let i = 0; i < 6; i += 1) {
     const rx = 90 + i * 190;
     ctx.fillRect(rx, 196, 90, 26);
@@ -177,7 +173,7 @@ function drawHills(ctx, season, dusk) {
 function drawRain(ctx, seed, time) {
   ctx.strokeStyle = 'rgba(180, 210, 255, 0.55)';
   ctx.lineWidth = 2;
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 28; i += 1) {
     const sx = ((seed * 7919 + i * 173) % 1280 + time * 260) % 1280;
     const sy = ((seed * 104729 + i * 97) % 720 + time * 520) % 720;
     ctx.beginPath();
@@ -189,11 +185,12 @@ function drawRain(ctx, seed, time) {
 
 /**
  * Draw the whole garden. `view` carries the hover tile, the selected tool,
- * the animation clock, the weather, the season and whether it is dusk.
+ * the animation clock, the weather, the season and the time of day.
  */
 export function drawGarden(ctx, state, view) {
   const season = view.season;
-  drawHills(ctx, season, view.dusk);
+  const sky = skyColors(view.timeOfDay, season);
+  drawHills(ctx, season, view.timeOfDay, view.time, view.weather, sky.night);
 
   // Soft grass ellipse anchoring the plot to the ground.
   ctx.fillStyle = 'rgba(90, 140, 60, 0.55)';
@@ -241,13 +238,39 @@ export function drawGarden(ctx, state, view) {
         ctx.stroke();
       }
       // Plants are drawn 1.35x around their base so they stand tall in the
-      // dimetric view and read at small sizes.
+      // dimetric view and read at small sizes. Wind leans them a little, and
+      // a bed that just grew a stage pops bigger for the first part of the day.
+      const phase = (col * 7 + row * 13) * 0.7;
+      const pop = tile.popDay === state.day
+        ? 1 + 0.25 * Math.max(0, 1 - state.timeOfDay / 0.3)
+        : 1;
       ctx.save();
       ctx.translate(centre.x, centre.y - 4);
-      ctx.scale(1.35, 1.35);
+      ctx.scale(1.35 * pop, 1.35 * pop);
+      if (view.wind) ctx.rotate(Math.sin(view.time * 2.2 + phase) * 0.05);
       ctx.translate(-centre.x, -(centre.y - 4));
-      drawCropAtStage(ctx, tile.cropId, tile.growth, centre.x, centre.y - 4, view.time, (col * 7 + row * 13) * 0.7);
+      drawCropAtStage(ctx, tile.cropId, tile.growth, centre.x, centre.y - 4, view.time, phase);
       ctx.restore();
+      // Sparkles on a ripe crop: tiny stars that twinkle with the clock.
+      if (tile.growth >= 1) {
+        for (let s = 0; s < 2; s += 1) {
+          const sx = centre.x + Math.sin(col * 13 + row * 7 + s * 2.1) * 26;
+          const sy = centre.y - 18 - s * 16;
+          const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(view.time * 3 + col * 2 + row + s * 1.7));
+          ctx.fillStyle = `rgba(255, 240, 170, ${tw.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - 5);
+          ctx.lineTo(sx + 1.5, sy - 1.5);
+          ctx.lineTo(sx + 5, sy);
+          ctx.lineTo(sx + 1.5, sy + 1.5);
+          ctx.lineTo(sx, sy + 5);
+          ctx.lineTo(sx - 1.5, sy + 1.5);
+          ctx.lineTo(sx - 5, sy);
+          ctx.lineTo(sx - 1.5, sy - 1.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
     }
     // Hovered tile: thick warm outline, unmistakable in a still.
     // A keyboard-driven focus gets a cooler outline so the two are distinct.
@@ -266,11 +289,21 @@ export function drawGarden(ctx, state, view) {
     drawWateringCan(ctx, pos.x, pos.y, true);
   }
 
-  if (view.weather === 'rain') drawRain(ctx, state.day, view.time);
+  if (view.weather === 'rain') {
+    drawRain(ctx, state.day, view.time);
+    drawRainSplashes(ctx, state.day, view.time);
+  }
 
-  // Dusk wash for the autumn shot: warm, low, leaves the beds readable.
-  if (view.dusk) {
-    ctx.fillStyle = 'rgba(255, 140, 66, 0.10)';
+  drawCritters(ctx, state, view);
+  drawFireflies(ctx, view.time, sky.night);
+
+  // Golden-hour warmth and the night's blue wash, over everything.
+  if (sky.golden > 0.05) {
+    ctx.fillStyle = `rgba(255, 150, 60, ${(0.10 * sky.golden).toFixed(3)})`;
+    ctx.fillRect(0, 0, 1280, 720);
+  }
+  if (sky.night > 0.05) {
+    ctx.fillStyle = `rgba(16, 24, 64, ${(0.28 * sky.night).toFixed(3)})`;
     ctx.fillRect(0, 0, 1280, 720);
   }
 }

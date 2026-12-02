@@ -112,3 +112,63 @@ export function playError() {
 export function playClick() {
   tone(660, 0.05, 'triangle', 0.07);
 }
+
+/** A four-note fanfare: an order delivered, a feat unlocked. */
+export function playQuest() {
+  tone(523, 0.1, 'triangle', 0.13);
+  tone(659, 0.1, 'triangle', 0.13, 0.09);
+  tone(784, 0.1, 'triangle', 0.13, 0.18);
+  tone(1047, 0.22, 'triangle', 0.13, 0.27);
+}
+
+/** A rising sweep: an upgrade bought. */
+export function playUpgrade() {
+  tone(300, 0.4, 'sine', 0.11, 0, 900);
+  tone(1200, 0.15, 'triangle', 0.06, 0.22);
+}
+
+/** Soft patter when the rain starts. */
+export function playRain() {
+  noise(0.8, 0.05, 1200);
+  tone(900, 0.08, 'sine', 0.03, 0.1);
+  tone(750, 0.08, 'sine', 0.03, 0.25);
+}
+
+/** A quick blip when a plant pops to a new stage. */
+export function playPop() {
+  tone(700, 0.07, 'sine', 0.07, 0, 1100);
+}
+
+// Ambience: one scheduler, started once, that chirps by day and crickets by
+// night. It skips itself when muted or the tab is hidden, so it can never
+// double up or play behind the player's back.
+let ambienceTimer = null;
+let ambienceStarted = false;
+
+/**
+ * Start the ambience. `isNight` is read fresh on every tick, so the sounds
+ * follow the day-night cycle. Safe to call twice: the second call is a no-op.
+ */
+export function startAmbience(isNight) {
+  if (ambienceStarted) return;
+  ambienceStarted = true;
+  ambienceTimer = setInterval(() => {
+    if (muted || document.hidden) return;
+    if (isNight()) {
+      // Crickets: three short high pulses.
+      for (let i = 0; i < 3; i += 1) tone(4200, 0.03, 'sine', 0.018, i * 0.08);
+    } else if (Math.random() < 0.55) {
+      // A bird: two or three quick warbles, up and down.
+      const base = 2200 + Math.random() * 900;
+      tone(base, 0.09, 'sine', 0.03, 0, base * 1.4);
+      tone(base * 1.2, 0.09, 'sine', 0.03, 0.12, base * 0.9);
+      if (Math.random() < 0.5) tone(base * 1.4, 0.08, 'sine', 0.025, 0.24, base);
+    }
+  }, 4000);
+}
+
+export function stopAmbience() {
+  if (ambienceTimer !== null) clearInterval(ambienceTimer);
+  ambienceTimer = null;
+  ambienceStarted = false;
+}

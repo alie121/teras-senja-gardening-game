@@ -8,8 +8,11 @@ import { drawGarden } from './render-garden.js';
 import { updateParticles, drawParticles } from './particles.js';
 import { updateHud } from './render-hud.js';
 import { seasonOf } from './garden-state.js';
+import { updateBird } from './ambient.js';
 
 const STEP = 1 / 30;
+/** One full day-night cycle takes two minutes of play. */
+const DAY_CYCLE_SECONDS = 120;
 
 /**
  * Start the loop. `world` carries the canvas, state, HUD refs, particles and
@@ -31,12 +34,14 @@ export function startLoop(world) {
       tool: world.state.selectedTool,
       time: world.frozenTime ?? frame * STEP,
       weather: world.state.weatherToday,
+      wind: world.state.weatherToday === 'windy',
       season: seasonOf(world.state.day),
-      dusk: world.dusk,
+      timeOfDay: world.state.timeOfDay ?? 0.06,
+      bird: world.bird,
     };
     drawGarden(ctx, world.state, view);
     drawParticles(ctx, world.particles);
-    updateHud(world.refs, world.state, { hover: world.hover, muted: world.muted, handlers: world.handlers });
+    updateHud(world.refs, world.state, { hover: world.hover, muted: world.muted, handlers: world.handlers, displayedCoins: world.displayedCoins });
   }
 
   function tick(now) {
@@ -47,6 +52,16 @@ export function startLoop(world) {
       acc += dt;
       while (acc >= STEP) {
         updateParticles(world.particles, STEP);
+        // The sun moves across the sky; the coin counter chases the real total.
+        world.state.timeOfDay = ((world.state.timeOfDay ?? 0.06) + STEP / DAY_CYCLE_SECONDS) % 1;
+        const diff = world.state.money - world.displayedCoins;
+        if (diff !== 0) {
+          world.displayedCoins += Math.sign(diff) * Math.max(1, Math.ceil(Math.abs(diff) / 12));
+          if (Math.sign(world.state.money - world.displayedCoins) !== Math.sign(diff)) {
+            world.displayedCoins = world.state.money;
+          }
+        }
+        updateBird(world, STEP);
         acc -= STEP;
         frame += 1;
       }

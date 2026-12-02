@@ -29,13 +29,16 @@ export function eventToLogical(canvas, ev) {
  * Wire the canvas and the keyboard. `handlers` gets: onHover(tile|null),
  * onUseTile(col, row), onSelectTool(tool), onSleep(), onHelp(), onPause(),
  * onMute(), onCloseOverlay(), onCycleSeed(dir), onFocusTile(tile),
- * onApplyFocused(). The keyboard cursor lives in view.hover (shared with
- * the mouse) and view.kbFocus says it came from the keyboard. Returns a
- * detach function.
+ * onApplyFocused(), onStart(). The keyboard cursor lives in view.hover
+ * (shared with the mouse) and view.kbFocus says it came from the keyboard.
+ * Returns a detach function.
  */
 export function attachInput(canvas, view, handlers) {
   function overlayOpen() {
     return view.refs && !view.refs.overlay.classList.contains('hidden');
+  }
+  function startOpen() {
+    return view.refs && view.refs.startOverlay && !view.refs.startOverlay.classList.contains('hidden');
   }
   function onMove(ev) {
     const p = eventToLogical(canvas, ev);
@@ -61,6 +64,16 @@ export function attachInput(canvas, view, handlers) {
   function onKey(ev) {
     if (ev.repeat) return;
     const k = ev.key.toLowerCase();
+    // On the start screen, Enter starts the game; nothing else gets through.
+    if (startOpen()) {
+      if (k === 'enter') {
+        ev.preventDefault();
+        handlers.onStart();
+      } else if (k === 'm') {
+        handlers.onMute();
+      }
+      return;
+    }
     // While an overlay is up, only dismissing it (Esc) and the global
     // toggles get through: no sleeping or planting behind the overlay.
     if (overlayOpen()) {

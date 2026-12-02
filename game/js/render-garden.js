@@ -1,0 +1,263 @@
+// render-garden.js — beds, soil, plants at every stage, sky and weather.
+// One frame: sky gradient (season + time of day), distant hills and the night
+// market's rooftops, the terraced ground, then every tile back-to-front
+// (depthOrder) so no plant is ever painted over a bed in front of it.
+// The watering can is drawn last, in world space over the hovered tile.
+
+import { COLS, ROWS } from './garden-state.js';
+import { CROP_BY_ID } from './crops.js';
+import { TILE_W, TILE_H, ORIGIN_X, ORIGIN_Y, tileToScreen, tileCorners, depthOrder } from './iso-grid.js';
+import { drawCropAtStage } from './render-plants.js';
+
+const SKY = {
+  spring: ['#bfe8ff', '#e8f7d9'],
+  summer: ['#8fd0ff', '#fff3c4'],
+  autumn: ['#ffc98a', '#ffe9c9'],
+  frost: ['#c9d9e8', '#eef3f7'],
+  dusk: ['#ff9e7d', '#ffd9a0'],
+};
+
+function soilColor(moisture, fertility) {
+  // Wet soil is dark; dry soil is pale; tired soil is dusty and grey.
+  const wet = moisture / 100;
+  const tired = 1 - fertility / 100;
+  const r = Math.round(186 - wet * 90 + tired * 18);
+  const g = Math.round(138 - wet * 78 + tired * 12);
+  const b = Math.round(84 - wet * 54 + tired * 6);
+  return `rgb(${r},${g},${b})`;
+}
+
+function diamond(ctx, corners, fill, stroke, width) {
+  ctx.beginPath();
+  ctx.moveTo(corners[0].x, corners[0].y);
+  for (let i = 1; i < corners.length; i += 1) ctx.lineTo(corners[i].x, corners[i].y);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width ?? 2;
+    ctx.stroke();
+  }
+}
+
+/** The watering can, tipped toward the tile, with its own soft shadow. */
+export function drawWateringCan(ctx, x, y, tipped) {
+  // Shadow on the soil below the can.
+  ctx.fillStyle = 'rgba(40, 26, 10, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(x + 8, y + 14, 36, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1.45, 1.45);
+  ctx.rotate(tipped ? -0.28 : -0.08);
+  // Body: bright teal so it reads against soil and leaves.
+  ctx.fillStyle = '#2fa36b';
+  ctx.beginPath();
+  ctx.roundRect(-16, -26, 32, 30, 6);
+  ctx.fill();
+  ctx.fillStyle = '#4cc98a';
+  ctx.beginPath();
+  ctx.roundRect(-16, -26, 32, 10, 6);
+  ctx.fill();
+  // Yellow band so the can is unmistakable even at a glance.
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(-16, -8, 32, 5);
+  // Handle.
+  ctx.strokeStyle = '#1e6b45';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(-2, -12, 14, Math.PI * 0.9, Math.PI * 1.9);
+  ctx.stroke();
+  // Spout, tipped down toward the tile.
+  ctx.strokeStyle = '#2fa36b';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(14, -18);
+  ctx.lineTo(30, -6);
+  ctx.stroke();
+  // Rose (the sprinkler head).
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath();
+  ctx.ellipse(32, -4, 6, 4, 0.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawHills(ctx, season, dusk) {
+  const sky = dusk ? SKY.dusk : SKY[season];
+  const grad = ctx.createLinearGradient(0, 0, 0, 720);
+  grad.addColorStop(0, sky[0]);
+  grad.addColorStop(0.55, sky[1]);
+  grad.addColorStop(0.55, '#c9e39a');
+  grad.addColorStop(1, '#8fbf6a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1280, 720);
+  // Distant hills.
+  ctx.fillStyle = dusk ? '#e08a5a' : '#9ccb7f';
+  ctx.beginPath();
+  ctx.moveTo(0, 210);
+  ctx.quadraticCurveTo(320, 120, 640, 200);
+  ctx.quadraticCurveTo(960, 270, 1280, 180);
+  ctx.lineTo(1280, 260);
+  ctx.lineTo(0, 260);
+  ctx.closePath();
+  ctx.fill();
+  // Night-market rooftops on the far terrace.
+  ctx.fillStyle = dusk ? '#7a4a3a' : '#8a6a4a';
+  for (let i = 0; i < 6; i += 1) {
+    const rx = 90 + i * 190;
+    ctx.fillRect(rx, 196, 90, 26);
+    ctx.beginPath();
+    ctx.moveTo(rx - 8, 196);
+    ctx.lineTo(rx + 45, 176);
+    ctx.lineTo(rx + 98, 196);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // A few round trees framing the plot, clear of the HUD panes and toolbar.
+  for (const [tx, ty, tr] of [[300, 630, 20], [980, 630, 18]]) {
+    ctx.fillStyle = '#5d8a3c';
+    ctx.beginPath();
+    ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4a7030';
+    ctx.beginPath();
+    ctx.arc(tx - 8, ty + 6, tr * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Grass tufts and flowers in the gaps beside the toolbar.
+  for (let i = 0; i < 10; i += 1) {
+    const gx = 296 + ((i * 37) % 40);
+    const gy = 628 + ((i * 17) % 18);
+    ctx.strokeStyle = i % 3 === 0 ? '#ff8fab' : '#5d8a3c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx - 3, gy - 8);
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + 3, gy - 8);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 10; i += 1) {
+    const gx = 950 + ((i * 37) % 40);
+    const gy = 628 + ((i * 17) % 18);
+    ctx.strokeStyle = i % 3 === 0 ? '#ff8fab' : '#5d8a3c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx - 3, gy - 8);
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + 3, gy - 8);
+    ctx.stroke();
+  }
+}
+
+/** Rain streaks, positions seeded by day so a rainy shot replays exactly. */
+function drawRain(ctx, seed, time) {
+  ctx.strokeStyle = 'rgba(180, 210, 255, 0.55)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 40; i += 1) {
+    const sx = ((seed * 7919 + i * 173) % 1280 + time * 260) % 1280;
+    const sy = ((seed * 104729 + i * 97) % 720 + time * 520) % 720;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx - 6, sy + 16);
+    ctx.stroke();
+  }
+}
+
+/**
+ * Draw the whole garden. `view` carries the hover tile, the selected tool,
+ * the animation clock, the weather, the season and whether it is dusk.
+ */
+export function drawGarden(ctx, state, view) {
+  const season = view.season;
+  drawHills(ctx, season, view.dusk);
+
+  // Soft grass ellipse anchoring the plot to the ground.
+  ctx.fillStyle = 'rgba(90, 140, 60, 0.55)';
+  ctx.beginPath();
+  ctx.ellipse(ORIGIN_X, ORIGIN_Y + 150, 430, 205, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Terrace retaining wall under the plot's front row.
+  ctx.fillStyle = '#a08a6a';
+  ctx.fillRect(ORIGIN_X - 350, ORIGIN_Y + 312, 700, 12);
+  ctx.fillStyle = '#8a7458';
+  ctx.fillRect(ORIGIN_X - 350, ORIGIN_Y + 324, 700, 6);
+
+  const order = depthOrder(COLS, ROWS);
+  for (const [col, row] of order) {
+    const tile = state.tiles[row * COLS + col];
+    const corners = tileCorners(col, row);
+    const centre = tileToScreen(col, row);
+    // South face rim: a darker edge on the two front sides gives the bed depth.
+    diamond(ctx, corners, soilColor(tile.moisture, tile.fertility), '#5d4426', 2);
+    ctx.strokeStyle = 'rgba(60, 35, 12, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(corners[1].x, corners[1].y);
+    ctx.lineTo(corners[2].x, corners[2].y);
+    ctx.lineTo(corners[3].x, corners[3].y);
+    ctx.stroke();
+    // Moisture sheen on wet beds.
+    if (tile.moisture > 75) {
+      ctx.fillStyle = 'rgba(70, 120, 180, 0.18)';
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (let i = 1; i < corners.length; i += 1) ctx.lineTo(corners[i].x, corners[i].y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (tile.cropId) {
+      // A ripe crop gets a warm ground ring (drawn under the plant) so it
+      // reads at a glance without cutting through the leaves.
+      if (tile.growth >= 1) {
+        ctx.strokeStyle = 'rgba(255, 209, 102, 0.95)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(centre.x, centre.y + 2, TILE_W / 2 - 12, TILE_H / 2 - 6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Plants are drawn 1.35x around their base so they stand tall in the
+      // dimetric view and read at small sizes.
+      ctx.save();
+      ctx.translate(centre.x, centre.y - 4);
+      ctx.scale(1.35, 1.35);
+      ctx.translate(-centre.x, -(centre.y - 4));
+      drawCropAtStage(ctx, tile.cropId, tile.growth, centre.x, centre.y - 4, view.time, (col * 7 + row * 13) * 0.7);
+      ctx.restore();
+    }
+    // Hovered tile: thick warm outline, unmistakable in a still.
+    if (view.hover && view.hover.col === col && view.hover.row === row) {
+      diamond(ctx, corners, 'rgba(255, 209, 102, 0.12)', '#ffb703', 4);
+    }
+  }
+
+  // The watering can in hand, over the hovered tile (or the garden's centre).
+  if (view.tool === 'water') {
+    const target = view.hover
+      ? tileToScreen(view.hover.col, view.hover.row)
+      : { x: ORIGIN_X, y: ORIGIN_Y + 60 };
+    drawWateringCan(ctx, target.x + 34, target.y - 46, true);
+  }
+
+  if (view.weather === 'rain') drawRain(ctx, state.day, view.time);
+
+  // Dusk wash for the autumn shot: warm, low, leaves the beds readable.
+  if (view.dusk) {
+    ctx.fillStyle = 'rgba(255, 140, 66, 0.10)';
+    ctx.fillRect(0, 0, 1280, 720);
+  }
+}
+
+/** Which crop (if any) the hovered tile holds — for the inspector line. */
+export function hoveredCropName(state, hover) {
+  if (!hover) return '';
+  const tile = state.tiles[hover.row * COLS + hover.col];
+  if (!tile || !tile.cropId) return '';
+  return CROP_BY_ID[tile.cropId].name;
+}

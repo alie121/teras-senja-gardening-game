@@ -1,0 +1,234 @@
+/* hud.css — layout of the interface. The garden canvas is the hero; the panes
+   frame it left and right with solid, high-contrast backgrounds so every label
+   reads at 18px+ even when the contact sheet shrinks the shot. */
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #2c4a22;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+#status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud button { pointer-events: auto; cursor: pointer; }
+#hud .pane, #hud .topbar, #hud .toolbar, #hud .inspector, #hud .toast { pointer-events: auto; }
+
+/* Top bar */
+.topbar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  background: rgba(30, 46, 24, 0.92);
+  color: #fff8e7;
+  border-bottom: 3px solid #ffb703;
+}
+.title { font-size: 26px; font-weight: 800; letter-spacing: 2px; }
+.money { font-size: 22px; font-weight: 700; color: #ffd166; }
+.day-line { font-size: 20px; font-weight: 600; }
+
+/* Side panes */
+.pane {
+  position: absolute;
+  width: 272px;
+  background: rgba(255, 248, 231, 0.95);
+  border: 3px solid #5d4426;
+  border-radius: 12px;
+  padding: 8px 10px;
+  color: #2c2417;
+}
+.pane h2 {
+  margin: 0 0 2px 0;
+  font-size: 22px;
+  color: #3a2a12;
+  border-bottom: 2px solid #ffb703;
+  padding-bottom: 4px;
+}
+.pane-hint { margin: 0 0 4px 0; font-size: 13px; color: #6b5a3e; }
+.seeds-pane { top: 70px; left: 12px; }
+.harvest-pane { top: 362px; left: 12px; }
+.season-pane { top: 70px; right: 12px; }
+
+.rows { display: flex; flex-direction: column; gap: 4px; }
+.seed-row, .harvest-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 4px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+.seed-row { cursor: pointer; }
+.seed-row:hover { background: #ffeec2; }
+.seed-row.selected { background: #ffd166; outline: 3px solid #e07b00; }
+.crop-icon { flex: none; width: 26px; height: 26px; }
+.crop-name { flex: 1; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; }
+.crop-count { font-weight: 800; min-width: 24px; text-align: right; }
+.buy-btn, .sell-btn {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 2px solid #5d4426;
+  background: #fff;
+  color: #3a2a12;
+}
+.buy-btn:hover, .sell-btn:hover { background: #ffd166; }
+.sell-btn:disabled { opacity: 0.4; cursor: default; }
+.sell-all {
+  font-size: 15px;
+  font-weight: 700;
+  padding: 3px 8px;
+  margin-bottom: 4px;
+  border-radius: 6px;
+  border: 2px solid #5d4426;
+  background: #ffd166;
+  color: #3a2a12;
+}
+
+/* Season calendar */
+.season-line { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+.day-strip {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+.day-cell {
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  padding: 3px 0;
+  border-radius: 5px;
+  color: #2c2417;
+  border: 2px solid transparent;
+}
+.season-spring { background: #8fd694; }
+.season-summer { background: #ffd166; }
+.season-autumn { background: #ff8c42; color: #fff; }
+.season-frost { background: #a8d8ea; }
+.day-cell.past { opacity: 0.45; }
+.day-cell.today {
+  border-color: #c9184a;
+  outline: 3px solid #c9184a;
+  transform: scale(1.12);
+}
+.season-hint { margin-top: 8px; font-size: 14px; color: #6b5a3e; }
+
+/* Inspector + toast */
+.inspector {
+  position: absolute;
+  left: 50%;
+  bottom: 80px;
+  transform: translateX(-50%);
+  background: rgba(30, 46, 24, 0.92);
+  color: #fff8e7;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 126px;
+  transform: translateX(-50%);
+  background: rgba(255, 248, 231, 0.95);
+  color: #3a2a12;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 5px 14px;
+  border-radius: 16px;
+  border: 2px solid #5d4426;
+  white-space: nowrap;
+}
+
+/* Tool bar */
+.toolbar {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  background: rgba(30, 46, 24, 0.92);
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 3px solid #ffb703;
+}
+.toolbar button {
+  font-size: 15px;
+  font-weight: 700;
+  padding: 8px 10px;
+  white-space: nowrap;
+  border-radius: 8px;
+  border: 2px solid #5d4426;
+  background: #fff8e7;
+  color: #2c2417;
+}
+.toolbar button:hover { background: #ffeec2; }
+.toolbar button.active { background: #ffd166; outline: 3px solid #fff; }
+.sleep-btn { background: #8fd694 !important; }
+.help-btn { background: #a8d8ea !important; }
+
+/* Overlay (help / pause / day summary / season complete) */
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(20, 30, 16, 0.72);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+.overlay.hidden { display: none; }
+.overlay h2 {
+  color: #fff8e7;
+  font-size: 34px;
+  margin: 0 0 12px 0;
+  text-shadow: 0 2px 0 #2c2417;
+}
+.overlay-body {
+  background: rgba(255, 248, 231, 0.97);
+  border: 3px solid #ffb703;
+  border-radius: 12px;
+  padding: 16px 22px;
+  max-width: 640px;
+  color: #2c2417;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.overlay-body p { margin: 6px 0; }
+.overlay-close {
+  margin-top: 16px;
+  font-size: 20px;
+  font-weight: 800;
+  padding: 10px 26px;
+  border-radius: 10px;
+  border: 3px solid #5d4426;
+  background: #ffd166;
+  color: #3a2a12;
+}
